@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>BORP</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-title" content="BORP">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#d93a2b">
+
+<meta name="claude:search" content="BORP est un jeu d'observation sur cartes rondes, dans l'esprit du Dobble ou Spot It : deux cartes ont toujours exactement une image en commun, il faut la trouver le plus vite possible. On importe ses propres photos (57 minimum) et le jeu en tire 57 au hasard à chaque partie. Trois modes solo (la tour, chrono 60 secondes, survie) et quatre modes à deux sur le même téléphone (duel, puits, cadeau empoisonné, patate chaude). Cartes blanches sur fond rouge tomate.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#d93a2b,#a8281c);--ink:#fff;--card:#fffdf8;--teal:#0f5c63;--sun:#ffd23f;--dark:#1d1d1f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+img{-webkit-user-drag:none;-webkit-touch-callout:none}
+h1,h2{font-family:"Baloo 2",Nunito,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(44px,13vw,64px);font-weight:800}
+h2{font-size:32px;font-weight:800}
+button{font:inherit;font-weight:800;border:0;border-radius:999px;min-height:48px;padding:10px 22px;cursor:pointer;color:var(--dark);background:var(--card)}
+button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
+button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--sun);font-size:19px;min-height:56px}
+button.ghost{background:transparent;color:#fff;box-shadow:inset 0 0 0 2px rgba(255,255,255,.7)}
+.screen{display:none;min-height:100dvh;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.screen.on{display:flex;flex-direction:column}
+.wrap{width:100%;max-width:560px;margin:0 auto}
+/* home */
+#home{align-items:center;justify-content:center;gap:18px;text-align:center}
+#home .hero{width:min(78vw,340px);aspect-ratio:1;position:relative}
+#home .hero .card{width:100%;animation:spin 60s linear infinite}
+.tag{font-size:17px;opacity:.95;max-width:30ch;margin:6px auto 0}
+.stat{display:inline-block;background:rgba(0,0,0,.18);border-radius:999px;padding:6px 16px;font-weight:700;font-size:15px}
+.btns{display:grid;gap:12px;width:min(100%,360px)}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.seg{display:flex;background:rgba(0,0,0,.2);border-radius:999px;padding:4px;gap:4px;justify-content:center}
+.seg button{background:transparent;color:#fff;min-height:44px;padding:6px 16px}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--dark)}
+small,.note{font-size:14px;opacity:.85}
+/* cards */
+.card{position:relative;aspect-ratio:1;border-radius:50%;background:var(--card);box-shadow:0 0 0 6px var(--teal),0 10px 30px rgba(0,0,0,.3);overflow:hidden;flex:none}
+.sym{position:absolute;padding:0;min-height:0;border-radius:50%;background:transparent;transform:translate(-50%,-50%) rotate(var(--r));overflow:hidden}
+.sym img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;pointer-events:none}
+.sym.hit{box-shadow:0 0 0 5px var(--sun);z-index:2}
+.card.bad{animation:shake .35s}
+.card.pop{animation:pop .3s}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes shake{25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
+@keyframes pop{from{transform:scale(.85)}}
+/* game */
+.game{align-items:center;justify-content:space-between;gap:10px;padding-top:max(10px,env(safe-area-inset-top))}
+.bar{display:flex;justify-content:space-between;align-items:center;width:100%;max-width:560px;gap:10px}
+.bar .big{font-family:"Baloo 2";font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}
+.bar>button{min-height:44px;padding:6px 16px}
+#solo .card{width:min(86vw,42dvh)}
+#duo{justify-content:space-between;padding-block:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-bottom))}
+#duo .card{width:min(78vw,27dvh)}
+#duo .center{box-shadow:0 0 0 6px var(--sun),0 10px 30px rgba(0,0,0,.3)}
+.pl{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%}
+.pl.top{transform:rotate(180deg)}
+.pl .who{font-weight:800;font-size:16px;display:flex;gap:12px;align-items:center}
+.pl .who b{font-family:"Baloo 2";font-size:26px}
+.pl.locked .card{filter:grayscale(1) brightness(.8)}
+.hint{font-weight:700;font-size:14px;opacity:.85}
+.modes{display:grid;gap:8px;width:min(100%,400px)}
+.modes button{text-align:left;border-radius:18px;background:rgba(0,0,0,.2);color:#fff;padding:12px 18px;display:grid;gap:0}
+.modes button b{font-family:"Baloo 2";font-size:21px;line-height:1.2}
+.modes button span{font-weight:600;font-size:15px;opacity:.9}
+.modes button[aria-pressed=true]{background:var(--card);color:var(--dark)}
+#sBar{visibility:hidden}#sBar.on{visibility:visible}#sBar i{transition:none}
+#duo.hot .center{display:none}
+#duo.hot .card{width:min(86vw,36dvh)}
+#duo.hot .mid{justify-content:center}
+.mid{display:flex;align-items:center;gap:10px}
+.mid>button{min-height:44px;padding:4px 14px;font-size:14px}
+/* images */
+#imgs .wrap{display:flex;flex-direction:column;gap:14px}
+.top3{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:8px;background:rgba(0,0,0,.15);border-radius:18px;padding:10px;min-height:120px}
+.grid button{padding:0;min-height:0;aspect-ratio:1;border-radius:50%;overflow:hidden;background:var(--card);position:relative}
+.grid img{width:100%;height:100%;object-fit:cover;display:block}
+.grid button[aria-pressed=true]{box-shadow:0 0 0 4px var(--sun)}
+.grid button[aria-pressed=true]::after{content:"✕";position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.45);color:#fff;font-size:26px;font-weight:800}
+.empty{grid-column:1/-1;text-align:center;align-self:center;opacity:.85;padding:20px}
+.meter{height:12px;background:rgba(0,0,0,.2);border-radius:99px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--sun);border-radius:99px;transition:width .3s}
+input[type=file]{display:none}
+/* end */
+#end{align-items:center;justify-content:center;text-align:center;gap:16px}
+#end .big{font-family:"Baloo 2";font-size:64px;font-weight:800;line-height:1}
+button.small{min-height:44px;padding:6px 16px;font-size:15px}
+button.small[aria-pressed=false]{opacity:.6}
+.toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--dark);color:#fff;padding:10px 18px;border-radius:999px;font-weight:700;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
+.toast.on{opacity:1}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<section id="home" class="screen on">
+  <div class="hero"><div class="card" id="heroCard"></div></div>
+  <div>
+    <h1>BORP</h1>
+    <p class="tag">Deux cartes ont toujours une seule image en commun. Trouve-la avant tout le monde.</p>
+  </div>
+  <span class="stat" id="stat">Chargement de tes images…</span>
+  <div class="btns">
+    <button class="main" id="bSolo">Jouer en solo</button>
+    <button id="bDuo">Jouer à deux</button>
+    <button class="ghost" id="bImgs">Mes images</button>
+  </div>
+  <div class="row"><button class="ghost small" id="tSon"></button><button class="ghost small" id="tVib"></button></div>
+  <p class="note" id="demoNote" hidden>Tant que tu n'as pas 57 images, la partie se joue avec des images d'exemple.</p>
+</section>
+
+<section id="setup" class="screen">
+  <div class="wrap" style="display:flex;flex-direction:column;gap:18px;align-items:center;text-align:center;margin:auto">
+    <h2 id="setupTitle">Solo</h2>
+    <div class="modes" id="modes"></div>
+    <p id="setupTxt" style="margin:0;max-width:36ch"></p>
+    <div id="lenBox">
+      <p style="margin:0 0 8px;font-weight:800">Nombre de cartes</p>
+      <div class="seg" id="lenSeg"></div>
+    </div>
+    <p class="note" id="bestTxt" style="margin:0"></p>
+    <div class="btns">
+      <button class="main" id="go">C'est parti</button>
+      <button class="ghost" data-back>Retour</button>
+    </div>
+  </div>
+</section>
+
+<section id="solo" class="screen game">
+  <div class="bar">
+    <button class="ghost" data-back>Quitter</button>
+    <span class="big" id="sTime">0,0 s</span>
+    <span class="big" id="sLeft">0</span>
+  </div>
+  <div class="meter" id="sBar" style="width:100%;max-width:560px"><i></i></div>
+  <div class="card center" id="sCenter"></div>
+  <div class="card" id="sMine"></div>
+  <p class="note" style="margin:0">Touche l'image commune aux deux cartes</p>
+</section>
+
+<section id="duo" class="screen game">
+  <div class="pl top" id="p2">
+    <div class="who">Joueur 2 <b id="s2">0</b><span class="hint" id="h2"></span></div>
+    <div class="card" id="c2"></div>
+  </div>
+  <div class="mid">
+    <button class="ghost" data-back>Quitter</button>
+    <div class="card center" id="dCenter"></div>
+    <span class="stat" id="dLeft">0</span>
+  </div>
+  <div class="pl" id="p1">
+    <div class="card" id="c1"></div>
+    <div class="who">Joueur 1 <b id="s1">0</b><span class="hint" id="h1"></span></div>
+  </div>
+</section>
+
+<section id="imgs" class="screen">
+  <div class="wrap">
+    <div class="top3">
+      <button class="ghost" data-back>Retour</button>
+      <h2>Mes images</h2>
+      <span></span>
+    </div>
+    <div>
+      <p style="margin:0 0 6px;font-weight:800" id="countTxt">0 / 57</p>
+      <div class="meter"><i id="meter" style="width:0"></i></div>
+      <p class="note" style="margin:6px 0 0">Il en faut au moins 57. Si tu en mets plus, 57 sont tirées au hasard à chaque partie.</p>
+    </div>
+    <div class="row">
+      <button class="main" id="addBtn">Ajouter des photos</button>
+      <button class="ghost" id="delBtn" hidden>Supprimer</button>
+    </div>
+    <input type="file" id="file" accept="image/*" multiple>
+    <p class="note" id="where" style="margin:0"></p>
+    <div class="grid" id="grid"></div>
+  </div>
+</section>
+
+<section id="end" class="screen">
+  <div class="big" id="endBig"></div>
+  <h2 id="endTitle"></h2>
+  <p id="endTxt" style="margin:0"></p>
+  <div class="btns">
+    <button class="main" id="again">Rejouer</button>
+    <button class="ghost" id="home2">Accueil</button>
+  </div>
+</section>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const N=7, NS=57;
+
+/* ---------- Deck: projective plane of order 7 ---------- */
+function buildDeck(){
+  const c=[];
+  for(let i=0;i<=N;i++){const k=[0];for(let j=0;j<N;j++)k.push(i*N+j+1);c.push(k)}
+  for(let i=0;i<N;i++)for(let j=0;j<N;j++){const k=[i+1];for(let m=0;m<N;m++)k.push(N+1+N*m+((i*m+j)%N));c.push(k)}
+  return c;
+}
+const DECK=buildDeck();
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const common=(a,b)=>a.find(s=>b.includes(s));
+
+/* ---------- Demo images ---------- */
+const EMO="🍎🍌🍇🍉🍒🥕🌽🍄🌵🌻🌈⭐🌙☀️⚡❄️🔥💧🎈🎁🎸🎺🥁⚽🏀🎲🧩🚗🚲✈️🚀⛵🏠⏰🔑✏️📚🎩👓👑💎🐶🐱🐭🦊🐻🐼🐸🐵🐔🐧🐢🐙🦋🐝🐞🦄🐳".match(/\p{Extended_Pictographic}️?/gu).slice(0,NS);
+let demo=null;
+function demoImgs(){
+  if(demo)return demo;
+  const cols=["#ffe08a","#bfe6ff","#ffc9c2","#c9f2d0","#e6d3ff","#ffd9a8"];
+  demo=EMO.map((e,i)=>{const c=document.createElement('canvas');c.width=c.height=160;const g=c.getContext('2d');
+    g.fillStyle=cols[i%cols.length];g.fillRect(0,0,160,160);g.font="104px system-ui,'Apple Color Emoji','Segoe UI Emoji'";g.textAlign="center";g.textBaseline="middle";g.fillText(e,80,88);
+    return {id:'d'+i,url:c.toDataURL('image/png')}});
+  return demo;
+}
+
+/* ---------- Storage: cloud (Claude db + assets) or local (IndexedDB) ---------- */
+const store={mode:null,items:[],cloud:null};
+function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('pareil',1);r.onupgradeneeded=()=>r.result.createObjectStore('img',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+async function tx(mode,fn){const d=await idb();return new Promise((res,rej)=>{const t=d.transaction('img',mode);const r=fn(t.objectStore('img'));t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error)})}
+async function initCloud(){
+  try{
+    if(!window.claude||!window.claude.use)return null;
+    const go=(async()=>{
+      const [db,assets,user]=await Promise.all(['db','assets','user'].map(n=>window.claude.use(n)));
+      if(!db||!assets||!user)return null;
+      const uid=await user.id(); if(!uid)return null;
+      return {db,assets,col:'data/users/'+uid};
+    })();
+    return await Promise.race([go,new Promise(r=>setTimeout(()=>r(null),12000))]);
+  }catch(e){return null}
+}
+async function loadAll(){
+  const cl=await initCloud();
+  if(cl){
+    try{
+      const snap=await cl.db.collection(cl.col).get();
+      store.items=snap.docs.map(d=>d.data()).filter(d=>d&&d.asset).sort((a,b)=>(a.t||0)-(b.t||0)).map(d=>({id:d.key,asset:d.asset,url:'/_blob/'+encodeURIComponent(d.asset)}));
+      store.mode='cloud';store.cloud=cl;return;
+    }catch(e){}
+  }
+  try{
+    const rows=await tx('readonly',s=>s.getAll())||[];
+    rows.sort((a,b)=>a.t-b.t);
+    store.items=rows.map(r=>({id:r.id,url:URL.createObjectURL(r.blob)}));
+    store.mode='local';
+  }catch(e){store.mode='memory';store.items=[]}
+}
+async function addBlob(blob){
+  const key='i'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  if(store.mode==='cloud'){
+    const a=await store.cloud.assets.upload(blob);
+    await store.cloud.db.doc(store.cloud.col+'/'+key).set({key,asset:a.id,t:Date.now()});
+    store.items.push({id:key,asset:a.id,url:a.url||('/_blob/'+encodeURIComponent(a.id))});
+  }else{
+    if(store.mode==='local')await tx('readwrite',s=>s.put({id:key,blob,t:Date.now()}));
+    store.items.push({id:key,url:URL.createObjectURL(blob)});
+  }
+}
+async function removeItem(it){
+  if(store.mode==='cloud'){
+    await store.cloud.db.doc(store.cloud.col+'/'+it.id).delete();
+    try{await store.cloud.assets.delete(it.asset)}catch(e){}
+  }else if(store.mode==='local'){await tx('readwrite',s=>s.delete(it.id))}
+  store.items=store.items.filter(x=>x!==it);
+}
+async function shrink(file){
+  const url=URL.createObjectURL(file);
+  try{
+    const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
+    const S=256,c=document.createElement('canvas');c.width=c.height=S;
+    const w=img.naturalWidth,h=img.naturalHeight,m=Math.min(w,h);
+    const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,S,S);
+    g.drawImage(img,(w-m)/2,(h-m)/2,m,m,0,0,S,S);
+    return await new Promise(r=>c.toBlob(r,'image/jpeg',.85));
+  }finally{URL.revokeObjectURL(url)}
+}
+
+/* ---------- Son & vibrations ---------- */
+const prefs={son:true,vib:true};
+try{Object.assign(prefs,JSON.parse(localStorage.getItem('pareil-prefs')||'{}'))}catch(e){}
+let ac=null;
+function audio(){
+  try{
+    if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return null;ac=new A()}
+    if(ac.state==='suspended')ac.resume();
+  }catch(e){ac=null}
+  return ac;
+}
+document.addEventListener('pointerdown',()=>{if(prefs.son)audio()},{capture:true});
+function tone(f,t,d,type='sine',g=.18,f2){
+  const a=ac,o=a.createOscillator(),v=a.createGain(),s=a.currentTime+t;
+  o.type=type;o.frequency.setValueAtTime(f,s);if(f2)o.frequency.exponentialRampToValueAtTime(f2,s+d);
+  v.gain.setValueAtTime(0,s);v.gain.linearRampToValueAtTime(g,s+.01);v.gain.exponentialRampToValueAtTime(.001,s+d);
+  o.connect(v).connect(a.destination);o.start(s);o.stop(s+d+.05);
+}
+const SOUNDS={
+  ok:()=>{tone(660,0,.09,'triangle');tone(990,.07,.14,'triangle')},
+  bad:()=>{tone(180,0,.22,'square',.09,110)},
+  tick:()=>{tone(1200,0,.05,'sine',.12)},
+  win:()=>{[523,659,784,1047].forEach((f,i)=>tone(f,i*.11,i===3?.4:.14,'triangle',.2))},
+  end:()=>{[523,415,330].forEach((f,i)=>tone(f,i*.14,.2,'triangle',.16))},
+  tap:()=>{tone(880,0,.04,'sine',.06)}
+};
+const BUZZ={ok:18,bad:[70,50,70],tick:8,win:[40,60,40,60,120],end:[120],tap:8};
+let sw=null;
+function haptic(p){
+  if(navigator.vibrate){try{navigator.vibrate(p);return}catch(e){}}
+  /* iPhone (Safari 18+) : un interrupteur natif déclenche le retour haptique */
+  try{
+    if(!sw){sw=document.createElement('label');sw.setAttribute('aria-hidden','true');sw.style.cssText='position:fixed;left:-99px;top:0;opacity:0;pointer-events:none';sw.innerHTML='<input type="checkbox" switch tabindex="-1">';document.body.append(sw)}
+    sw.click();
+  }catch(e){}
+}
+function fx(k){
+  if(prefs.son&&audio()){try{SOUNDS[k]()}catch(e){}}
+  if(prefs.vib)haptic(BUZZ[k]);
+}
+function drawPrefs(){
+  $('#tSon').textContent='Son : '+(prefs.son?'oui':'non');$('#tSon').setAttribute('aria-pressed',prefs.son);
+  $('#tVib').textContent='Vibrations : '+(prefs.vib?'oui':'non');$('#tVib').setAttribute('aria-pressed',prefs.vib);
+}
+function togglePref(k){prefs[k]=!prefs[k];try{localStorage.setItem('pareil-prefs',JSON.stringify(prefs))}catch(e){}drawPrefs();if(prefs[k])fx('ok')}
+
+/* ---------- UI helpers ---------- */
+let toastT;
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),2200)}
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));window.scrollTo(0,0)}
+function pool(){
+  const own=store.items;
+  return own.length>=NS?shuffle(own).slice(0,NS):shuffle(demoImgs());
+}
+function ringLayout(){
+  const a0=Math.random()*6.283, out=[{x:50,y:50,s:27+Math.random()*5}];
+  for(let k=0;k<7;k++){const a=a0+k*2*Math.PI/7;out.push({x:50+31*Math.cos(a),y:50+31*Math.sin(a),s:19+Math.random()*7})}
+  return out;
+}
+/* Placement libre : tailles très variées, positions au hasard dans le rond, sans chevauchement */
+function layout(){
+  const R=47,gap=1.2,rnd=(a,b)=>a+Math.random()*(b-a);
+  for(let att=0;att<40;att++){
+    const sizes=[rnd(32,40),rnd(26,32),rnd(22,28),rnd(19,25),rnd(16,22),rnd(14,19),rnd(12,16),rnd(11,14)];
+    const out=[];
+    for(let s of sizes){
+      let ok=false;
+      for(let t=0;t<300&&!ok;t++){
+        if(t&&t%60===0)s*=.93;
+        const r=s/2,a=Math.random()*6.283,d=Math.sqrt(Math.random())*(R-r);
+        const x=50+d*Math.cos(a),y=50+d*Math.sin(a);
+        if(out.every(p=>Math.hypot(p.x-x,p.y-y)>=p.s/2+r+gap)){out.push({x,y,s});ok=true}
+      }
+      if(!ok)break;
+    }
+    if(out.length===8)return out;
+  }
+  return ringLayout();
+}
+function renderCard(el,card,imgs,onTap){
+  const pos=layout(), syms=shuffle(card);
+  el.replaceChildren(...syms.map((s,i)=>{
+    const p=pos[i],b=document.createElement('button');
+    b.className='sym';b.dataset.s=s;b.setAttribute('aria-label','image '+(s+1));
+    b.style.cssText=`left:${p.x}%;top:${p.y}%;width:${p.s}%;height:${p.s}%;--r:${Math.random()*360|0}deg`;
+    const im=document.createElement('img');im.alt='';im.src=imgs[s].url;b.append(im);
+    if(onTap)b.addEventListener('pointerdown',e=>{e.preventDefault();onTap(s,b)});
+    return b;
+  }));
+  el._card=card;
+}
+function flash(el,cls){el.classList.remove(cls);void el.offsetWidth;el.classList.add(cls)}
+
+/* ---------- Home ---------- */
+function refreshHome(){
+  const n=store.items.length;
+  $('#stat').textContent=n?`${n} image${n>1?'s':''} dans ton jeu`:'Aucune image pour l’instant';
+  $('#demoNote').hidden=n>=NS;
+  renderCard($('#heroCard'),DECK[Math.random()*DECK.length|0],pool());
+}
+
+/* ---------- Modes ---------- */
+const MODES={
+  solo:[
+    {id:'tour',name:'La tour',tag:'Vide ta pile le plus vite possible',
+     txt:'Ta carte en bas, la carte du centre en haut. Touche l’image commune : ta carte passe au centre et la suivante arrive. Chaque erreur ajoute 2 secondes.'},
+    {id:'chrono',name:'Chrono',tag:'Un maximum de paires en 60 secondes',
+     txt:'Tu as 60 secondes pour trouver le plus de paires possible. Chaque erreur te retire 2 secondes.'},
+    {id:'survie',name:'Survie',tag:'De moins en moins de temps, 3 vies',
+     txt:'Trouve la paire avant que la barre se vide. Elle se vide un peu plus vite à chaque carte. Une erreur ou un temps écoulé coûte une vie : tu en as 3.'}],
+  duo:[
+    {id:'duel',name:'Le duel',tag:'Ramasse le plus de cartes',
+     txt:'Posez le téléphone à plat entre vous. Trouve l’image commune entre ta carte et celle du centre : tu gagnes la carte du centre, qui devient ta nouvelle carte. Le plus de cartes gagne.'},
+    {id:'puits',name:'Le puits',tag:'Le premier qui vide sa pile gagne',
+     txt:'Chacun reçoit une pile de 28 cartes. Trouve l’image commune entre ta carte et celle du centre : ta carte part au centre. Le premier qui vide sa pile gagne.'},
+    {id:'poison',name:'Cadeau empoisonné',tag:'Refile les cartes à ton adversaire',
+     txt:'Cette fois, tu cherches l’image commune entre la carte du centre et la carte de ton adversaire, et tu la touches sur SA carte : il récupère la carte du centre. À la fin, celui qui a le moins de cartes gagne.'},
+    {id:'patate',name:'Patate chaude',tag:'Deux tas, on compare directement nos cartes',
+     txt:'Pas de carte au centre : chacun a un tas de 15 cartes et vous comparez vos deux cartes. Le premier qui touche l’image commune sur SA carte la refile sur le tas de l’autre. Le premier qui vide son tas gagne.'}]
+};
+let mode='solo', len=15, sub={solo:'tour',duo:'duel'};
+try{Object.assign(sub,JSON.parse(localStorage.getItem('pareil-mode')||'{}'))}catch(e){}
+const LENS=[10,15,25,56];
+function best(){try{return JSON.parse(localStorage.getItem('pareil-best')||'{}')}catch(e){return {}}}
+function saveBest(k,v,higher){const B=best(),old=B[k];const rec=old==null||(higher?v>old:v<old);if(rec){B[k]=v;try{localStorage.setItem('pareil-best',JSON.stringify(B))}catch(e){}}return {rec,old}}
+const cur=()=>MODES[mode].find(m=>m.id===sub[mode])||MODES[mode][0];
+function openSetup(m){mode=m;$('#setupTitle').textContent=m==='solo'?'Solo':'À deux';drawSetup();show('setup')}
+function drawSetup(){
+  const c=cur();
+  $('#modes').innerHTML=MODES[mode].map(x=>`<button aria-pressed="${x.id===c.id}" data-m="${x.id}"><b>${x.name}</b><span>${x.tag}</span></button>`).join('');
+  $('#setupTxt').textContent=c.txt;
+  $('#lenBox').hidden=c.id!=='tour';
+  $('#lenSeg').innerHTML=LENS.map(l=>`<button aria-pressed="${l===len}" data-l="${l}">${l===56?'Tout':l}</button>`).join('');
+  const B=best();
+  $('#bestTxt').textContent=c.id==='tour'&&B[len]!=null?`Ton record sur ${len} cartes : ${fmt(B[len])}`
+    :c.id==='chrono'&&B.chrono!=null?`Ton record : ${B.chrono} paires`
+    :c.id==='survie'&&B.survie!=null?`Ton record : ${B.survie} cartes`:'';
+}
+$('#modes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;sub[mode]=b.dataset.m;try{localStorage.setItem('pareil-mode',JSON.stringify(sub))}catch(e){}drawSetup()});
+$('#lenSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;len=+b.dataset.l;drawSetup()});
+const fmt=ms=>(Math.max(0,ms)/1000).toFixed(1).replace('.',',')+' s';
+
+/* ---------- Solo ---------- */
+let S=null,raf=0;
+function startSolo(){
+  const cards=shuffle(DECK);
+  S={m:cur().id,imgs:pool(),cards,center:cards[0],i:1,t0:performance.now(),pen:0,done:false,score:0,lives:3,lim:6000};
+  S.due=S.t0+S.lim;
+  $('#sBar').classList.toggle('on',S.m==='survie');
+  show('solo');drawSolo();
+  cancelAnimationFrame(raf);
+  const tick=()=>{if(!S||S.done)return;const now=performance.now(),el=now-S.t0;
+    if(S.m==='tour')$('#sTime').textContent=fmt(el+S.pen);
+    else if(S.m==='chrono'){const r=60000-el-S.pen,sec=Math.ceil(r/1000);$('#sTime').textContent=fmt(r);if(r<=0)return endSolo();if(sec<=5&&sec!==S.beep){S.beep=sec;fx('tick')}}
+    else{$('#sBar i').style.width=Math.max(0,(S.due-now)/S.lim*100)+'%';if(now>S.due){loseLife(null);if(S.done)return;nextSolo()}}
+    raf=requestAnimationFrame(tick)};
+  tick();
+}
+function nextSolo(){
+  S.i++;
+  if(S.m!=='tour'&&S.i>=S.cards.length){S.cards=shuffle(DECK);S.i=S.cards[0]===S.center?1:0}
+  S.due=performance.now()+S.lim;drawSolo();
+}
+function drawSolo(){
+  renderCard($('#sCenter'),S.center,S.imgs,soloTap);
+  renderCard($('#sMine'),S.cards[S.i],S.imgs,soloTap);
+  $('#sLeft').textContent=S.m==='tour'?len-S.score:S.m==='chrono'?S.score:'♥'.repeat(S.lives);
+  if(S.m==='survie')$('#sTime').textContent=S.score;
+}
+function loseLife(b){
+  S.lives--;fx('bad');flash(b?b.closest('.card'):$('#sMine'),'bad');
+  if(S.lives<=0)return endSolo();
+  $('#sLeft').textContent='♥'.repeat(S.lives);
+}
+function soloTap(s,b){
+  if(!S||S.done)return;
+  const mine=S.cards[S.i];
+  if(s===common(mine,S.center)){
+    S.center=mine;S.score++;
+    if(S.m==='tour'&&S.score>=len){fx('ok');return endSolo()}
+    if(S.m==='survie')S.lim=Math.max(1300,S.lim*.93);
+    fx('ok');nextSolo();flash($('#sCenter'),'pop');
+  }else if(S.m==='survie')loseLife(b);
+  else{S.pen+=2000;fx('bad');flash(b.closest('.card'),'bad')}
+}
+function endSolo(){
+  S.done=true;cancelAnimationFrame(raf);
+  if(S.m==='tour'){
+    const ms=performance.now()-S.t0+S.pen,{rec,old}=saveBest(len,ms,false);
+    $('#endBig').textContent=fmt(ms);$('#endTitle').textContent=rec?'Nouveau record !':'Bien joué';
+    $('#endTxt').textContent=`${len} cartes${S.pen?`, dont ${S.pen/1000} s de pénalité`:''}.`+(rec?'':` Record : ${fmt(old)}.`);
+  }else{
+    const k=S.m,{rec,old}=saveBest(k,S.score,true),u=k==='chrono'?'paire':'carte';
+    $('#endBig').textContent=S.score;$('#endTitle').textContent=rec&&S.score?'Nouveau record !':k==='chrono'?'Temps écoulé':'Plus de vies';
+    $('#endTxt').textContent=`${S.score} ${u}${S.score>1?'s':''} trouvée${S.score>1?'s':''}.`+(rec||old==null?'':` Record : ${old}.`);
+    setTimeout(()=>fx(rec&&S.score?'win':'end'),150);
+  }
+  if(S.m==='tour')setTimeout(()=>fx('win'),150);
+  show('end');
+}
+
+/* ---------- Duo ---------- */
+let D=null;
+function startDuo(){
+  const c=shuffle(DECK);
+  D={m:cur().id,imgs:pool(),lock:[0,0],done:false};
+  D.pl=D.m==='puits'||D.m==='patate';
+  if(D.m==='puits'){D.center=c[0];D.piles=[c.slice(1,29),c.slice(29,57)]}
+  else if(D.m==='patate'){D.piles=[c.slice(0,15),c.slice(15,30)]}
+  else{D.hand=[c[0],c[1]];D.pile=c.slice(2);D.score=[0,0]}
+  const h=D.m==='poison'?'touche la carte d’en face':D.pl?'cartes restantes':'cartes';
+  $('#h1').textContent=$('#h2').textContent=h;
+  $('#duo').classList.toggle('hot',D.m==='patate');
+  show('duo');drawDuo();
+}
+const dTop=p=>D.pl?D.piles[p][0]:D.hand[p];
+const dCenter=()=>D.m==='patate'?null:D.m==='puits'?D.center:D.pile[0];
+function drawDuo(){
+  renderCard($('#c1'),dTop(0),D.imgs,(s,b)=>duoTap(0,s,b));
+  renderCard($('#c2'),dTop(1),D.imgs,(s,b)=>duoTap(1,s,b));
+  if(dCenter())renderCard($('#dCenter'),dCenter(),D.imgs,null);
+  [0,1].forEach(p=>$('#s'+(p+1)).textContent=D.pl?D.piles[p].length:D.score[p]);
+  $('#dLeft').textContent=D.pl?'':D.pile.length;
+  $('#dLeft').hidden=D.pl;
+}
+function duoTap(owner,s,b){
+  const tapper=D.m==='poison'?1-owner:owner;
+  if(!D||D.done||performance.now()<D.lock[tapper])return;
+  const ctr=D.m==='patate'?dTop(1-owner):dCenter();
+  if(s===common(dTop(owner),ctr)){
+    if(D.m==='patate'){D.piles[1-owner].unshift(D.piles[owner].shift());if(!D.piles[owner].length)return endDuo(owner)}
+    else if(D.m==='puits'){D.center=D.piles[owner].shift();if(!D.piles[owner].length)return endDuo(owner)}
+    else{D.score[owner]++;D.hand[owner]=ctr;D.pile.shift();if(!D.pile.length)return endDuo()}
+    fx('ok');drawDuo();flash($(D.m==='patate'?(owner?'#c1':'#c2'):'#dCenter'),'pop');flash($(owner?'#c2':'#c1'),'pop');
+  }else{
+    fx('bad');D.lock[tapper]=performance.now()+1500;const pl=$(tapper?'#p2':'#p1');
+    flash(b.closest('.card'),'bad');pl.classList.add('locked');setTimeout(()=>pl.classList.remove('locked'),1500);
+  }
+}
+function endDuo(w){
+  D.done=true;
+  if(D.pl){
+    $('#endBig').textContent=`${D.piles[0].length} – ${D.piles[1].length}`;
+    $('#endTitle').textContent=`Joueur ${w+1} gagne !`;$('#endTxt').textContent='Cartes restantes : joueur 1 – joueur 2';
+  }else{
+    const [a,b]=D.score,low=D.m==='poison';
+    $('#endBig').textContent=`${a} – ${b}`;
+    $('#endTitle').textContent=a===b?'Égalité !':`Joueur ${(low?a<b:a>b)?1:2} gagne !`;
+    $('#endTxt').textContent=(low?'Cartes reçues (le moins gagne)':'Cartes gagnées')+' : joueur 1 – joueur 2';
+  }
+  setTimeout(()=>fx('win'),150);
+  show('end');
+}
+
+/* ---------- Images manager ---------- */
+const sel=new Set();
+function renderGrid(){
+  const n=store.items.length;
+  $('#countTxt').textContent=`${n} / ${NS}`+(n>=NS?' — prêt à jouer':'');
+  $('#meter').style.width=Math.min(100,n/NS*100)+'%';
+  $('#where').textContent=store.mode==='cloud'?'Tes images sont enregistrées sur ton compte Claude : tu les retrouves sur tous tes appareils.'
+    :store.mode==='local'?'Tes images sont enregistrées dans ce navigateur, sur cet appareil.'
+    :'Le stockage n’est pas disponible ici : tes images seront perdues en fermant la page.';
+  const g=$('#grid');
+  if(!n){g.innerHTML='<p class="empty">Ajoute tes photos : visages, objets, dessins… Toutes les images sont recadrées en rond.</p>'}
+  else g.replaceChildren(...store.items.map(it=>{const b=document.createElement('button');b.setAttribute('aria-pressed',sel.has(it.id));b.dataset.id=it.id;b.setAttribute('aria-label','Sélectionner');const im=document.createElement('img');im.alt='';im.src=it.url;im.loading='lazy';b.append(im);return b}));
+  updDel();
+}
+function updDel(){const d=$('#delBtn');d.hidden=!sel.size;d.dataset.c='';d.textContent=`Supprimer (${sel.size})`}
+$('#grid').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const id=b.dataset.id;sel.has(id)?sel.delete(id):sel.add(id);b.setAttribute('aria-pressed',sel.has(id));updDel()});
+$('#delBtn').addEventListener('click',async()=>{
+  const d=$('#delBtn');
+  if(!d.dataset.c){d.dataset.c='1';d.textContent=`Confirmer la suppression de ${sel.size} ?`;return}
+  d.disabled=true;
+  for(const it of store.items.filter(x=>sel.has(x.id))){try{await removeItem(it)}catch(e){toast('Une image n’a pas pu être supprimée')}}
+  sel.clear();d.disabled=false;renderGrid();
+});
+$('#addBtn').addEventListener('click',()=>$('#file').click());
+$('#file').addEventListener('change',async e=>{
+  const files=[...e.target.files];e.target.value='';if(!files.length)return;
+  const btn=$('#addBtn');btn.disabled=true;let ok=0,bad=0;
+  for(const f of files){
+    btn.textContent=`Import ${ok+bad+1} / ${files.length}…`;
+    try{const b=await shrink(f);await addBlob(b);ok++}catch(err){bad++}
+    if((ok+bad)%6===0)renderGrid();
+  }
+  btn.disabled=false;btn.textContent='Ajouter des photos';renderGrid();
+  toast(`${ok} image${ok>1?'s':''} ajoutée${ok>1?'s':''}`+(bad?` · ${bad} illisible${bad>1?'s':''}`:''));
+});
+
+/* ---------- Nav ---------- */
+$('#tSon').addEventListener('click',()=>togglePref('son'));
+$('#tVib').addEventListener('click',()=>togglePref('vib'));
+drawPrefs();
+$('#bSolo').addEventListener('click',()=>openSetup('solo'));
+$('#bDuo').addEventListener('click',()=>openSetup('duo'));
+$('#bImgs').addEventListener('click',()=>{sel.clear();renderGrid();show('imgs')});
+$('#go').addEventListener('click',()=>mode==='solo'?startSolo():startDuo());
+$('#again').addEventListener('click',()=>mode==='solo'?startSolo():startDuo());
+$('#home2').addEventListener('click',()=>{refreshHome();show('home')});
+document.addEventListener('click',e=>{if(e.target.closest('[data-back]')){if(S)S.done=true;if(D)D.done=true;refreshHome();show('home')}});
+
+/* ---------- Boot ---------- */
+renderCard($('#heroCard'),DECK[0],demoImgs());
+loadAll().then(refreshHome);
+}
+</script>
+<script>
+if('serviceWorker' in navigator&&window.self===window.top&&(location.protocol==='https:'||location.hostname==='localhost')){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+</script>
+</body>
+</html>
