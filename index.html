@@ -12,7 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#d93a2b">
 
-<meta name="claude:search" content="BORP est un jeu d'observation sur cartes rondes, dans l'esprit du Dobble ou Spot It : deux cartes ont toujours exactement une image en commun, il faut la trouver le plus vite possible. On importe ses propres photos ou stickers détourés (57 minimum) et le jeu en tire 57 au hasard à chaque partie. Trois modes solo (la tour, chrono 60 secondes, survie) et quatre modes à deux sur le même téléphone (duel, puits, cadeau empoisonné, patate chaude). Cartes blanches sur fond rouge tomate.">
+<meta name="claude:search" content="BORP est un jeu d'observation sur cartes rondes, dans l'esprit du Dobble ou Spot It : deux cartes ont toujours exactement une image en commun, il faut la trouver le plus vite possible. On importe ses propres photos, stickers détourés ou emojis (57 minimum) et le jeu en tire 57 au hasard à chaque partie. Trois modes solo (la tour, chrono 60 secondes, survie) et quatre modes à deux sur le même téléphone (duel, puits, cadeau empoisonné, patate chaude). Cartes blanches sur fond rouge tomate.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
@@ -97,6 +97,10 @@ small,.note{font-size:14px;opacity:.85}
 .paste:focus{border-color:var(--sun);background:rgba(0,0,0,.12)}
 .paste:empty::before{content:attr(data-ph);opacity:.85;font-weight:700}
 .paste img{max-height:48px}
+.emo{display:flex;gap:8px}
+.emo input{flex:1;font:inherit;font-size:22px;min-height:52px;border:0;border-radius:999px;padding:8px 18px;background:var(--card);color:var(--dark);-webkit-user-select:text;user-select:text}
+.emo input::placeholder{font-size:16px;color:#777}
+.emo input:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 .grid button[aria-pressed=true]{box-shadow:0 0 0 4px var(--sun)}
 .grid button[aria-pressed=true]::after{content:"✕";position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.45);color:#fff;font-size:26px;font-weight:800}
 .empty{grid-column:1/-1;text-align:center;align-self:center;opacity:.85;padding:20px}
@@ -193,8 +197,12 @@ button.small[aria-pressed=false]{opacity:.6}
       <button class="ghost" id="delBtn" hidden>Supprimer</button>
     </div>
     <input type="file" id="file" accept="image/*" multiple>
+    <form class="emo" id="emoForm" autocomplete="off">
+      <input id="emoIn" type="text" enterkeyhint="done" aria-label="Emojis à ajouter" placeholder="Tape des emojis ici 😀🐶🍕">
+      <button class="main" id="emoBtn">Ajouter</button>
+    </form>
     <div id="paste" class="paste" contenteditable="true" role="textbox" aria-label="Zone pour coller un sticker" data-ph="Touche ici pour coller un sticker"></div>
-    <p class="note" style="margin:-6px 0 0">Stickers de ton iPhone : dans Photos, maintiens le doigt sur un sujet → Copier, puis touche la zone ci-dessus → Coller. Ou touche la zone, ouvre les autocollants du clavier et choisis-en un. Les images à fond transparent gardent leur forme, sans rond.</p>
+    <p class="note" style="margin:-6px 0 0">Stickers de ton iPhone : dans Photos, maintiens le doigt sur un sujet → Copier, puis touche la zone ci-dessus → Coller. Ou touche la zone, ouvre les autocollants du clavier et choisis-en un. Les images à fond transparent et les emojis gardent leur forme, sans rond.</p>
     <p class="note" id="where" style="margin:0"></p>
     <div class="grid" id="grid"></div>
   </div>
@@ -260,26 +268,26 @@ async function loadAll(){
   if(cl){
     try{
       const snap=await cl.db.collection(cl.col).get();
-      store.items=snap.docs.map(d=>d.data()).filter(d=>d&&d.asset).sort((a,b)=>(a.t||0)-(b.t||0)).map(d=>({id:d.key,asset:d.asset,cut:!!d.cut,url:'/_blob/'+encodeURIComponent(d.asset)}));
+      store.items=snap.docs.map(d=>d.data()).filter(d=>d&&d.asset).sort((a,b)=>(a.t||0)-(b.t||0)).map(d=>({id:d.key,asset:d.asset,cut:!!d.cut,emo:d.emo,url:'/_blob/'+encodeURIComponent(d.asset)}));
       store.mode='cloud';store.cloud=cl;return;
     }catch(e){}
   }
   try{
     const rows=await tx('readonly',s=>s.getAll())||[];
     rows.sort((a,b)=>a.t-b.t);
-    store.items=rows.map(r=>({id:r.id,cut:r.cut!=null?!!r.cut:r.blob.type==='image/png',url:URL.createObjectURL(r.blob)}));
+    store.items=rows.map(r=>({id:r.id,emo:r.emo,cut:r.cut!=null?!!r.cut:r.blob.type==='image/png',url:URL.createObjectURL(r.blob)}));
     store.mode='local';
   }catch(e){store.mode='memory';store.items=[]}
 }
-async function addBlob(blob,cut=false){
+async function addBlob(blob,cut=false,emo){
   const key='i'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
   if(store.mode==='cloud'){
     const a=await store.cloud.assets.upload(blob);
-    await store.cloud.db.doc(store.cloud.col+'/'+key).set({key,asset:a.id,cut,t:Date.now()});
-    store.items.push({id:key,asset:a.id,cut,url:a.url||('/_blob/'+encodeURIComponent(a.id))});
+    await store.cloud.db.doc(store.cloud.col+'/'+key).set({key,asset:a.id,cut,...(emo?{emo}:{}),t:Date.now()});
+    store.items.push({id:key,asset:a.id,cut,emo,url:a.url||('/_blob/'+encodeURIComponent(a.id))});
   }else{
-    if(store.mode==='local')await tx('readwrite',s=>s.put({id:key,blob,cut,t:Date.now()}));
-    store.items.push({id:key,cut,url:URL.createObjectURL(blob)});
+    if(store.mode==='local')await tx('readwrite',s=>s.put({id:key,blob,cut,emo,t:Date.now()}));
+    store.items.push({id:key,cut,emo,url:URL.createObjectURL(blob)});
   }
 }
 async function removeItem(it){
@@ -599,16 +607,37 @@ function importFiles(files){
     const btn=$('#addBtn');btn.disabled=true;let ok=0,bad=0,cut=0;
     for(const f of files){
       btn.textContent=`Import ${ok+bad+1} / ${files.length}…`;
-      try{const r=await shrink(f);await addBlob(r.blob,r.cut);ok++;if(r.cut)cut++}catch(err){bad++}
+      try{const r=await shrink(f.file||f);await addBlob(r.blob,r.cut,f.emo);ok++;if(r.cut)cut++}catch(err){bad++}
       if((ok+bad)%6===0)renderGrid();
     }
     btn.disabled=false;btn.textContent='Ajouter des photos';renderGrid();
     if(ok)fx('ok');
-    toast(cut===ok&&ok===1?'Sticker ajouté':`${ok} image${ok>1?'s':''} ajoutée${ok>1?'s':''}`+(cut&&cut<ok||cut>1?` (${cut} sticker${cut>1?'s':''})`:'')+(bad?` · ${bad} illisible${bad>1?'s':''}`:''));
+    toast(files.every(f=>f.emo)&&ok?`${ok} emoji${ok>1?'s':''} ajouté${ok>1?'s':''}`+(bad?` · ${bad} illisible${bad>1?'s':''}`:''):cut===ok&&ok===1?'Sticker ajouté':`${ok} image${ok>1?'s':''} ajoutée${ok>1?'s':''}`+(cut&&cut<ok||cut>1?` (${cut} sticker${cut>1?'s':''})`:'')+(bad?` · ${bad} illisible${bad>1?'s':''}`:''));
   });
   return importing;
 }
 $('#file').addEventListener('change',e=>{const files=[...e.target.files];e.target.value='';if(files.length)importFiles(files)});
+/* Emojis du clavier -> stickers */
+function emojisIn(t){
+  const parts=window.Intl&&Intl.Segmenter?[...new Intl.Segmenter('fr',{granularity:'grapheme'}).segment(t)].map(x=>x.segment):(t.match(/\p{Regional_Indicator}{2}|\p{Extended_Pictographic}(\uFE0F|\u200D\p{Extended_Pictographic}|\p{Emoji_Modifier})*/gu)||[]);
+  return parts.filter(g=>/\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(g));
+}
+async function emojiBlob(e){
+  const c=document.createElement('canvas');c.width=c.height=320;const g=c.getContext('2d');
+  g.font="240px 'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',system-ui";g.textAlign='center';g.textBaseline='middle';g.fillText(e,160,172);
+  return await new Promise(r=>c.toBlob(r,'image/png'));
+}
+async function addEmojis(text){
+  const have=new Set(store.items.map(i=>i.emo).filter(Boolean));
+  const list=[...new Set(emojisIn(text))],fresh=list.filter(e=>!have.has(e));
+  if(!list.length){toast('Aucun emoji trouvé');return}
+  if(!fresh.length){toast(list.length>1?'Ces emojis sont déjà dans ton jeu':'Cet emoji est déjà dans ton jeu');return}
+  const items=[];for(const e of fresh){const b=await emojiBlob(e);if(b)items.push({file:b,emo:e})}
+  await importFiles(items);
+  if(fresh.length<list.length)setTimeout(()=>toast(`${list.length-fresh.length} déjà présent${list.length-fresh.length>1?'s':''}, ignoré${list.length-fresh.length>1?'s':''}`),2300);
+}
+$('#emoForm').addEventListener('submit',e=>{e.preventDefault();const v=$('#emoIn').value;$('#emoIn').value='';addEmojis(v)});
+
 /* Coller un sticker (presse-papiers ou clavier d'autocollants) */
 const pz=$('#paste');
 async function imgToBlob(im){
@@ -620,7 +649,7 @@ async function imgToBlob(im){
 }
 async function scanPaste(){
   const ims=[...pz.querySelectorAll('img')];
-  if(!ims.length){if(pz.textContent.trim()){pz.textContent='';toast('Colle une image, pas du texte')}return}
+  if(!ims.length){const t=pz.textContent;if(t.trim()){pz.textContent='';if(emojisIn(t).length)addEmojis(t);else toast('Colle une image ou un emoji')}return}
   const blobs=(await Promise.all(ims.map(imgToBlob))).filter(Boolean);
   pz.innerHTML='';
   if(blobs.length)importFiles(blobs);else toast('Impossible de lire ce sticker');
