@@ -12,7 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#d93a2b">
 
-<meta name="claude:search" content="BORP est un jeu d'observation sur cartes rondes, dans l'esprit du Dobble ou Spot It : deux cartes ont toujours exactement une image en commun, il faut la trouver le plus vite possible. On importe ses propres photos (57 minimum) et le jeu en tire 57 au hasard à chaque partie. Trois modes solo (la tour, chrono 60 secondes, survie) et quatre modes à deux sur le même téléphone (duel, puits, cadeau empoisonné, patate chaude). Cartes blanches sur fond rouge tomate.">
+<meta name="claude:search" content="BORP est un jeu d'observation sur cartes rondes, dans l'esprit du Dobble ou Spot It : deux cartes ont toujours exactement une image en commun, il faut la trouver le plus vite possible. On importe ses propres photos ou stickers détourés (57 minimum) et le jeu en tire 57 au hasard à chaque partie. Trois modes solo (la tour, chrono 60 secondes, survie) et quatre modes à deux sur le même téléphone (duel, puits, cadeau empoisonné, patate chaude). Cartes blanches sur fond rouge tomate.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
@@ -51,6 +51,8 @@ small,.note{font-size:14px;opacity:.85}
 .card{position:relative;aspect-ratio:1;border-radius:50%;background:var(--card);box-shadow:0 0 0 6px var(--teal),0 10px 30px rgba(0,0,0,.3);overflow:hidden;flex:none}
 .sym{position:absolute;padding:0;min-height:0;border-radius:50%;background:transparent;transform:translate(-50%,-50%) rotate(var(--r));overflow:hidden}
 .sym img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;pointer-events:none}
+.sym.cut{border-radius:0;overflow:visible}
+.sym.cut img{object-fit:contain;border-radius:0;transform:scale(1.08);filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.28))}
 .sym.hit{box-shadow:0 0 0 5px var(--sun);z-index:2}
 .card.bad{animation:shake .35s}
 .card.pop{animation:pop .3s}
@@ -89,6 +91,12 @@ small,.note{font-size:14px;opacity:.85}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:8px;background:rgba(0,0,0,.15);border-radius:18px;padding:10px;min-height:120px}
 .grid button{padding:0;min-height:0;aspect-ratio:1;border-radius:50%;overflow:hidden;background:var(--card);position:relative}
 .grid img{width:100%;height:100%;object-fit:cover;display:block}
+.grid button.cut{border-radius:16px;background:rgba(255,255,255,.9)}
+.grid button.cut img{object-fit:contain;padding:6px}
+.paste{-webkit-user-select:text;user-select:text;min-height:64px;border:2px dashed rgba(255,255,255,.75);border-radius:18px;padding:12px 16px;font-size:16px;outline:none;caret-color:var(--sun)}
+.paste:focus{border-color:var(--sun);background:rgba(0,0,0,.12)}
+.paste:empty::before{content:attr(data-ph);opacity:.85;font-weight:700}
+.paste img{max-height:48px}
 .grid button[aria-pressed=true]{box-shadow:0 0 0 4px var(--sun)}
 .grid button[aria-pressed=true]::after{content:"✕";position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.45);color:#fff;font-size:26px;font-weight:800}
 .empty{grid-column:1/-1;text-align:center;align-self:center;opacity:.85;padding:20px}
@@ -185,6 +193,8 @@ button.small[aria-pressed=false]{opacity:.6}
       <button class="ghost" id="delBtn" hidden>Supprimer</button>
     </div>
     <input type="file" id="file" accept="image/*" multiple>
+    <div id="paste" class="paste" contenteditable="true" role="textbox" aria-label="Zone pour coller un sticker" data-ph="Touche ici pour coller un sticker"></div>
+    <p class="note" style="margin:-6px 0 0">Stickers de ton iPhone : dans Photos, maintiens le doigt sur un sujet → Copier, puis touche la zone ci-dessus → Coller. Ou touche la zone, ouvre les autocollants du clavier et choisis-en un. Les images à fond transparent gardent leur forme, sans rond.</p>
     <p class="note" id="where" style="margin:0"></p>
     <div class="grid" id="grid"></div>
   </div>
@@ -223,10 +233,9 @@ const EMO="🍎🍌🍇🍉🍒🥕🌽🍄🌵🌻🌈⭐🌙☀️⚡❄️�
 let demo=null;
 function demoImgs(){
   if(demo)return demo;
-  const cols=["#ffe08a","#bfe6ff","#ffc9c2","#c9f2d0","#e6d3ff","#ffd9a8"];
   demo=EMO.map((e,i)=>{const c=document.createElement('canvas');c.width=c.height=160;const g=c.getContext('2d');
-    g.fillStyle=cols[i%cols.length];g.fillRect(0,0,160,160);g.font="104px system-ui,'Apple Color Emoji','Segoe UI Emoji'";g.textAlign="center";g.textBaseline="middle";g.fillText(e,80,88);
-    return {id:'d'+i,url:c.toDataURL('image/png')}});
+    g.font="132px system-ui,'Apple Color Emoji','Segoe UI Emoji'";g.textAlign="center";g.textBaseline="middle";g.fillText(e,80,90);
+    return {id:'d'+i,url:c.toDataURL('image/png'),cut:true}});
   return demo;
 }
 
@@ -251,26 +260,26 @@ async function loadAll(){
   if(cl){
     try{
       const snap=await cl.db.collection(cl.col).get();
-      store.items=snap.docs.map(d=>d.data()).filter(d=>d&&d.asset).sort((a,b)=>(a.t||0)-(b.t||0)).map(d=>({id:d.key,asset:d.asset,url:'/_blob/'+encodeURIComponent(d.asset)}));
+      store.items=snap.docs.map(d=>d.data()).filter(d=>d&&d.asset).sort((a,b)=>(a.t||0)-(b.t||0)).map(d=>({id:d.key,asset:d.asset,cut:!!d.cut,url:'/_blob/'+encodeURIComponent(d.asset)}));
       store.mode='cloud';store.cloud=cl;return;
     }catch(e){}
   }
   try{
     const rows=await tx('readonly',s=>s.getAll())||[];
     rows.sort((a,b)=>a.t-b.t);
-    store.items=rows.map(r=>({id:r.id,url:URL.createObjectURL(r.blob)}));
+    store.items=rows.map(r=>({id:r.id,cut:r.cut!=null?!!r.cut:r.blob.type==='image/png',url:URL.createObjectURL(r.blob)}));
     store.mode='local';
   }catch(e){store.mode='memory';store.items=[]}
 }
-async function addBlob(blob){
+async function addBlob(blob,cut=false){
   const key='i'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
   if(store.mode==='cloud'){
     const a=await store.cloud.assets.upload(blob);
-    await store.cloud.db.doc(store.cloud.col+'/'+key).set({key,asset:a.id,t:Date.now()});
-    store.items.push({id:key,asset:a.id,url:a.url||('/_blob/'+encodeURIComponent(a.id))});
+    await store.cloud.db.doc(store.cloud.col+'/'+key).set({key,asset:a.id,cut,t:Date.now()});
+    store.items.push({id:key,asset:a.id,cut,url:a.url||('/_blob/'+encodeURIComponent(a.id))});
   }else{
-    if(store.mode==='local')await tx('readwrite',s=>s.put({id:key,blob,t:Date.now()}));
-    store.items.push({id:key,url:URL.createObjectURL(blob)});
+    if(store.mode==='local')await tx('readwrite',s=>s.put({id:key,blob,cut,t:Date.now()}));
+    store.items.push({id:key,cut,url:URL.createObjectURL(blob)});
   }
 }
 async function removeItem(it){
@@ -285,10 +294,24 @@ async function shrink(file){
   try{
     const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
     const S=256,c=document.createElement('canvas');c.width=c.height=S;
-    const w=img.naturalWidth,h=img.naturalHeight,m=Math.min(w,h);
-    const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,S,S);
+    const w=img.naturalWidth,h=img.naturalHeight,g=c.getContext('2d');
+    const toB=(t,q)=>new Promise((r,j)=>c.toBlob(b=>b?r(b):j(new Error('toBlob')),t,q));
+    /* fond transparent ? -> sticker */
+    const k=Math.min(1,512/Math.max(w,h)),W=Math.max(1,Math.round(w*k)),H=Math.max(1,Math.round(h*k));
+    const t=document.createElement('canvas');t.width=W;t.height=H;
+    const tg=t.getContext('2d',{willReadFrequently:true});tg.drawImage(img,0,0,W,H);
+    const px=tg.getImageData(0,0,W,H).data;
+    let clear=0,x0=W,y0=H,x1=-1,y1=-1;
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++){const a=px[(y*W+x)*4+3];if(a<200)clear++;if(a>16){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}}
+    if(clear>W*H*.04){
+      if(x1<0)throw new Error('vide');
+      const bw=x1-x0+1,bh=y1-y0+1,sc=(S-8)/Math.max(bw,bh);
+      g.drawImage(t,x0,y0,bw,bh,(S-bw*sc)/2,(S-bh*sc)/2,bw*sc,bh*sc);
+      return {blob:await toB('image/png'),cut:true};
+    }
+    const m=Math.min(w,h);g.fillStyle='#fff';g.fillRect(0,0,S,S);
     g.drawImage(img,(w-m)/2,(h-m)/2,m,m,0,0,S,S);
-    return await new Promise(r=>c.toBlob(r,'image/jpeg',.85));
+    return {blob:await toB('image/jpeg',.85),cut:false};
   }finally{URL.revokeObjectURL(url)}
 }
 
@@ -375,7 +398,7 @@ function renderCard(el,card,imgs,onTap){
   const pos=layout(), syms=shuffle(card);
   el.replaceChildren(...syms.map((s,i)=>{
     const p=pos[i],b=document.createElement('button');
-    b.className='sym';b.dataset.s=s;b.setAttribute('aria-label','image '+(s+1));
+    b.className=imgs[s].cut?'sym cut':'sym';b.dataset.s=s;b.setAttribute('aria-label','image '+(s+1));
     b.style.cssText=`left:${p.x}%;top:${p.y}%;width:${p.s}%;height:${p.s}%;--r:${Math.random()*360|0}deg`;
     const im=document.createElement('img');im.alt='';im.src=imgs[s].url;b.append(im);
     if(onTap)b.addEventListener('pointerdown',e=>{e.preventDefault();onTap(s,b)});
@@ -556,8 +579,8 @@ function renderGrid(){
     :store.mode==='local'?'Tes images sont enregistrées dans ce navigateur, sur cet appareil.'
     :'Le stockage n’est pas disponible ici : tes images seront perdues en fermant la page.';
   const g=$('#grid');
-  if(!n){g.innerHTML='<p class="empty">Ajoute tes photos : visages, objets, dessins… Toutes les images sont recadrées en rond.</p>'}
-  else g.replaceChildren(...store.items.map(it=>{const b=document.createElement('button');b.setAttribute('aria-pressed',sel.has(it.id));b.dataset.id=it.id;b.setAttribute('aria-label','Sélectionner');const im=document.createElement('img');im.alt='';im.src=it.url;im.loading='lazy';b.append(im);return b}));
+  if(!n){g.innerHTML='<p class="empty">Ajoute tes photos ou tes stickers. Les photos sont recadrées en rond, les stickers gardent leur forme.</p>'}
+  else g.replaceChildren(...store.items.map(it=>{const b=document.createElement('button');b.setAttribute('aria-pressed',sel.has(it.id));b.dataset.id=it.id;if(it.cut)b.className='cut';b.setAttribute('aria-label','Sélectionner');const im=document.createElement('img');im.alt='';im.src=it.url;im.loading='lazy';b.append(im);return b}));
   updDel();
 }
 function updDel(){const d=$('#delBtn');d.hidden=!sel.size;d.dataset.c='';d.textContent=`Supprimer (${sel.size})`}
@@ -570,17 +593,44 @@ $('#delBtn').addEventListener('click',async()=>{
   sel.clear();d.disabled=false;renderGrid();
 });
 $('#addBtn').addEventListener('click',()=>$('#file').click());
-$('#file').addEventListener('change',async e=>{
-  const files=[...e.target.files];e.target.value='';if(!files.length)return;
-  const btn=$('#addBtn');btn.disabled=true;let ok=0,bad=0;
-  for(const f of files){
-    btn.textContent=`Import ${ok+bad+1} / ${files.length}…`;
-    try{const b=await shrink(f);await addBlob(b);ok++}catch(err){bad++}
-    if((ok+bad)%6===0)renderGrid();
-  }
-  btn.disabled=false;btn.textContent='Ajouter des photos';renderGrid();
-  toast(`${ok} image${ok>1?'s':''} ajoutée${ok>1?'s':''}`+(bad?` · ${bad} illisible${bad>1?'s':''}`:''));
+let importing=Promise.resolve();
+function importFiles(files){
+  importing=importing.then(async()=>{
+    const btn=$('#addBtn');btn.disabled=true;let ok=0,bad=0,cut=0;
+    for(const f of files){
+      btn.textContent=`Import ${ok+bad+1} / ${files.length}…`;
+      try{const r=await shrink(f);await addBlob(r.blob,r.cut);ok++;if(r.cut)cut++}catch(err){bad++}
+      if((ok+bad)%6===0)renderGrid();
+    }
+    btn.disabled=false;btn.textContent='Ajouter des photos';renderGrid();
+    if(ok)fx('ok');
+    toast(cut===ok&&ok===1?'Sticker ajouté':`${ok} image${ok>1?'s':''} ajoutée${ok>1?'s':''}`+(cut&&cut<ok||cut>1?` (${cut} sticker${cut>1?'s':''})`:'')+(bad?` · ${bad} illisible${bad>1?'s':''}`:''));
+  });
+  return importing;
+}
+$('#file').addEventListener('change',e=>{const files=[...e.target.files];e.target.value='';if(files.length)importFiles(files)});
+/* Coller un sticker (presse-papiers ou clavier d'autocollants) */
+const pz=$('#paste');
+async function imgToBlob(im){
+  try{const r=await fetch(im.src);const b=await r.blob();if(b.type.startsWith('image/'))return b}catch(e){}
+  try{await im.decode()}catch(e){}
+  const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;
+  if(!c.width)return null;c.getContext('2d').drawImage(im,0,0);
+  return await new Promise(r=>c.toBlob(r,'image/png'));
+}
+async function scanPaste(){
+  const ims=[...pz.querySelectorAll('img')];
+  if(!ims.length){if(pz.textContent.trim()){pz.textContent='';toast('Colle une image, pas du texte')}return}
+  const blobs=(await Promise.all(ims.map(imgToBlob))).filter(Boolean);
+  pz.innerHTML='';
+  if(blobs.length)importFiles(blobs);else toast('Impossible de lire ce sticker');
+}
+pz.addEventListener('paste',e=>{
+  const fs=[...(e.clipboardData&&e.clipboardData.items||[])].filter(i=>i.kind==='file'&&i.type.startsWith('image/')).map(i=>i.getAsFile()).filter(Boolean);
+  if(fs.length){e.preventDefault();importFiles(fs)}else setTimeout(scanPaste,80);
 });
+pz.addEventListener('input',()=>setTimeout(scanPaste,80));
+pz.addEventListener('drop',e=>{const fs=[...e.dataTransfer.files].filter(f=>f.type.startsWith('image/'));if(fs.length){e.preventDefault();importFiles(fs)}});
 
 /* ---------- Nav ---------- */
 $('#tSon').addEventListener('click',()=>togglePref('son'));
